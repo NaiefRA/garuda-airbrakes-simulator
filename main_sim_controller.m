@@ -16,7 +16,7 @@ t_burnout = motorTable(end, 1);
 
 params.Lref    = 0.160;           % Reference length = body diameter [m]
 params.Aref    = 0.0201;   % Reference area = pi*r^2 [m^2]
-params.Lrocket = 3.0;           % Total rocket length [m]
+params.Lrocket = 3.33;           % Total rocket length [m]
 
 params.Ixx     = 0.012;          % Roll  MOI [kg·m^2]
 params.Iyy     = 0.850;          % Pitch MOI [kg·m^2]
@@ -35,12 +35,12 @@ params.R_air        = 287.05;
 params.gamma        = 1.4;
 params.windModel    = 'logarithmic';   % 'constant' | 'logarithmic' | 'dryden'
 params.windDir_deg  = 270;             % wind FROM bearing [deg met.]
-params.windSpeed10  = 0;             % speed at 10 m [m/s]
+params.windSpeed10  = 2;             % speed at 10 m [m/s]
 params.z0_roughness = 0.03;            % terrain roughness [m]
 
 %% -- 4. AIRBRAKE SETTINGS ------------------------------------------------
 params.ab_enable = true;
-params.ab_target_alt = 3000;
+params.ab_target_alt = 3048;
 
 params.ab_n_panels = 4;
 params.ab_panel_area = 0.006;
@@ -53,16 +53,16 @@ params.ab_act.delta_max = 1.0;
 params.ab_dt = 0.05;    %should match coast  max step
 
 % optional controller
-params.ab_ctrl.type = 'lqr'; % {bang_bang, PID, LQR, open_loop, custom}
+params.ab_ctrl.type = 'pid'; % {bang_bang, PID, LQR, open_loop, custom}
  
 % Bang-bang settings
 params.ab_ctrl.deadband_m  = 50;      % [m] hysteresis band around target
 params.ab_ctrl.last_delta  = 0;       % internal state (hold value)
  
 % PID settings (used when type='pid')
-params.ab_ctrl.Kp       = 0.002;      % proportional gain [1/m]
-params.ab_ctrl.Ki       = 0.0001;     % integral gain [1/(m·s)]
-params.ab_ctrl.Kd       = 0.005;      % derivative gain
+params.ab_ctrl.Kp       = 0.0005;      % proportional gain [1/m]
+params.ab_ctrl.Ki       = 0;     % integral gain [1/(m·s)]
+params.ab_ctrl.Kd       = 0;      % derivative gain
 params.ab_ctrl.integral = 0;          % integral accumulator
  
 % Open-loop settings (used when type='open_loop')
@@ -154,7 +154,7 @@ results = postProcess(t_all, X_all, params);
 plotResults(t_all, X_all, results, params, alt_ref, t_ref);
 
 if params.ab_enable && size(X_all, 2) >= 14
-    plotAirbrake(t_all, X_all, results, params);
+     plotAirbrake(t_all, X_all, results, params);
 end
 
 %% ── 10.  COMPARE TO REFERENCE ALTITUDE (if available) ───────────────────

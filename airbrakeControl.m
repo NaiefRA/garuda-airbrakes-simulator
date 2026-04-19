@@ -1,71 +1,39 @@
-function delta_cmd = airbrakeController(t, state, params)
-%AIRBRAKECONTROLLER  Airbrake deployment controller — swappable interface.
-%
-%  =========================================================================
-%  INTERFACE CONTRACT (never change this):
-%
-%    INPUT:
-%      t       — current time [s]
-%      state   — struct with fields:
-%                  .pos      [3x1 m]     NED position
-%                  .vel      [3x1 m/s]   NED velocity
-%                  .altitude [scalar m]  current altitude (positive up)
-%                  .Vmag     [scalar m/s] airspeed magnitude
-%                  .Mach     [scalar]    Mach number
-%                  .q_dyn    [scalar Pa] dynamic pressure
-%                  .q        [4x1]      quaternion body→NED
-%                  .omega    [3x1 rad/s] body angular rates
-%      params  — simulation params struct; controller reads:
-%                  .ab_target_alt  — target apogee altitude [m]
-%                  .ab_ctrl        — sub-struct with controller gains/config
-%
-%    OUTPUT:
-%      delta_cmd — commanded deployment [0=retracted, 1=fully deployed]
-%
-%  =========================================================================
-%  TO SWAP CONTROLLERS:
-%    Change params.ab_ctrl.type in main_sim.m to one of:
-%      'PID'          — altitude-error PID with predictive apogee estimate
-%      'bang_bang'    — simple on/off based on predicted apogee
-%      'open_loop'    — fixed deployment schedule (for testing)
-%      'LQR'          — (template — implement your own gains)
-%
-%  The rest of the simulation (rocketEOM, airbrakeAero, actuator) is
-%  completely unaffected by which controller is selected here.
-%  =========================================================================
+function delta_cmd = airbrakeControl(t, state, params)
+%AIRBRAKECONTROLLER  Airbrake deployment controller.
 
-%% ── Only active during coast phase (after burnout, before apogee) ────────
+%% ── 1. Safety Guards (Only active during coast phase) ────────────────────
 t_burnout  = params.t_burnout;
 target_alt = params.ab_target_alt;
 
-% Safety guards: no deployment during boost, or if already past apogee
+% Guard 1: No deployment during boost
 if t < t_burnout
     delta_cmd = 0;
     return;
 end
 
-% Past apogee = velocity Down component is positive (falling in NED)
-if state.vel(3) > 0    % V_D > 0 means descending
+% Guard 2: No deployment during boost OR first 2 seconds of coast
+coast_delay = 2.0; % Wait 2 seconds after burnout before waking up
+if t < (t_burnout + coast_delay)
     delta_cmd = 0;
     return;
 end
 
-%% ── Predict apogee altitude (energy method) ─────────────────────────────
-% Using conservation of energy with a drag correction factor.
-% h_apo_pred ≈ h + V^2/(2g) * drag_factor
-% drag_factor < 1 accounts for drag losses during coast.
-% This is fast (no ODE), good enough for a model rocket.
+% Guard 3: No deployment past apogee (falling)
+if state.vel(3) > 0    % V_D > 0 means descending in NED
+    delta_cmd = 0;
+    return;
+end
+
+%% ── 2. Predict apogee altitude (energy method) ───────────────────────────
 h       = state.alt;
 Vmag    = state.Vmag;
 g       = params.g0;
 
 % Simple energy-method apogee prediction
-% Accounts for current drag approximately using a lumped loss factor.
-% A more accurate predictor would integrate the coast EOM forward.
 drag_loss = 0.90;   % empirical: 10% energy lost to drag during coast
 h_apo_pred = h + drag_loss * (Vmag^2) / (2 * g);
 
-%% ── Controller selection ─────────────────────────────────────────────────
+%% ── 3. Controller Logic ──────────────────────────────────────────────────
 ctrl = params.ab_ctrl;
 type = ctrl.type;
 
@@ -73,9 +41,7 @@ switch lower(type)
 
     %% ── Bang-bang controller ─────────────────────────────────────────────
     case 'bang_bang'
-        % Deploy fully if predicted apogee > target + deadband
-        % Retract fully if predicted apogee < target - deadband
-        deadband = ctrl.deadband_m;   % [m], e.g. 50
+        deadband = ctrl.deadband_m;
         if h_apo_pred > target_alt + deadband
             delta_cmd = 1.0;
         elseif h_apo_pred < target_alt - deadband
@@ -84,29 +50,56 @@ switch lower(type)
             delta_cmd = ctrl.last_delta;   % hold current
         end
 
-    %% ── PID controller ───────────────────────────────────────────────────
+    %% ── Robust Variable-Step PID ─────────────────────────────────────────
     case 'pid'
-        % Error: positive = predicted apogee above target → deploy brakes
+        % Use persistent variables to hold memory safely across ODE solver steps
+        persistent int_err prev_err prev_t
+
+        % Reset the integral and memory at the start of the coast phase
+        if isempty(int_err) || t < t_burnout + 0.1
+            int_err = 0;
+            prev_err = h_apo_pred - target_alt;
+            prev_t = t;
+        end
+
+        % Error: positive = predicted apogee is above target -> need drag
         error_alt = h_apo_pred - target_alt;
 
-        % Proportional
+        % Calculate actual dt from the solver
+        dt = t - prev_t;
+
+        % Only update the integral and derivative if time actually moved forward
+        if dt > 0
+            % Integrate error
+            int_err = int_err + (error_alt * dt);
+            
+            % Anti-windup: cap the integral term
+            max_I_contribution = 0.5; 
+            if ctrl.Ki > 0
+                max_int = max_I_contribution / ctrl.Ki;
+                int_err = max(-max_int, min(max_int, int_err));
+            end
+
+            % Differentiate error
+            d_err = (error_alt - prev_err) / dt;
+
+            % Store state for the next forward step
+            prev_err = error_alt;
+            prev_t = t;
+        else
+            % If the solver is retrying a step, hold the derivative at 0
+            d_err = 0; 
+        end
+
+        % Compute final PID terms
         P = ctrl.Kp * error_alt;
-
-        % Integral (stored in persistent — see note below)
-        % For simplicity, use params.ab_ctrl.integral (updated outside EOM)
-        I = ctrl.Ki * ctrl.integral;
-
-        % Derivative (rate of change of predicted apogee)
-        % Approximate: d(h_apo_pred)/dt ≈ -V*a/g where a is deceleration
-        % Simpler: use -Vmag as a proxy (faster rocket = more overshoot risk)
-        D = ctrl.Kd * (-Vmag / g);
+        I = ctrl.Ki * int_err;
+        D = ctrl.Kd * d_err;
 
         delta_cmd = P + I + D;
 
     %% ── Open-loop (fixed schedule) ───────────────────────────────────────
     case 'open_loop'
-        % Deploy at a fixed fraction at a fixed time after burnout.
-        % Useful for testing the airbrake aero model in isolation.
         t_deploy_start = t_burnout + ctrl.delay_s;
         t_deploy_end   = t_deploy_start + ctrl.duration_s;
         if t >= t_deploy_start && t <= t_deploy_end
@@ -117,18 +110,16 @@ switch lower(type)
 
     %% ── LQR template ─────────────────────────────────────────────────────
     case 'lqr'
-        % Placeholder: implement your LQR gain matrix here.
-        % State vector for LQR: [altitude_error; velocity_vertical; delta_current]
         alt_err  = h_apo_pred - target_alt;
         vel_vert = -state.vel(3);   % positive = upward (NED: Down is +)
         x_lqr    = [alt_err; vel_vert; ctrl.last_delta];
-        K        = ctrl.K;          % 1x3 gain vector, set in params.ab_ctrl.K
+        K        = ctrl.K;
         delta_cmd = -K * x_lqr;
 
     otherwise
-        error('airbrakeController: unknown type "%s". Use bang_bang|pid|open_loop|lqr', type);
+        error('airbrakeControl: unknown type "%s". Use bang_bang|pid|open_loop|lqr', type);
 end
 
-%% ── Clamp output to [0, 1] ───────────────────────────────────────────────
+%% ── 4. Clamp output to [0, 1] ────────────────────────────────────────────
 delta_cmd = max(0, min(1, delta_cmd));
 end

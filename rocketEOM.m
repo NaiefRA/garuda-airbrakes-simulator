@@ -81,6 +81,7 @@ if q_dyn > Q_MIN
     V_hat = Vrel_body / Vmag;
     F_drag = -CD * q_dyn * Aref * V_hat;
 
+    
     % Lift forces
     FN =  CLa * alpha * q_dyn * Aref;   % normal  (z-body)
     FS =  CNb * beta  * q_dyn * Aref;   % lateral (y-body)
