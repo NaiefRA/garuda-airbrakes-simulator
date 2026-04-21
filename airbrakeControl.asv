@@ -1,9 +1,11 @@
 function delta_cmd = airbrakeControl(t, state, params)
 %AIRBRAKECONTROLLER  Airbrake deployment controller.
 
+% persistent variables (previous values to carry over)
+persistent int_err prev_err prev_t
+
 %% ── 1. Safety Guards (Only active during coast phase) ────────────────────
 t_burnout  = params.t_burnout;
-target_alt = params.ab_target_alt;
 
 % Guard 1: No deployment during boost
 if t < t_burnout
@@ -11,8 +13,8 @@ if t < t_burnout
     return;
 end
 
-% Guard 2: No deployment during boost OR first 2 seconds of coast
-coast_delay = 2.0; % Wait 2 seconds after burnout before waking up
+% Guard 2: No deployment during boost OR first coast_delay seconds of coast
+coast_delay = params.ab_ctrl.coast_delay; % Wait coast_delay seconds after burnout before waking up
 if t < (t_burnout + coast_delay)
     delta_cmd = 0;
     return;
@@ -29,10 +31,31 @@ h       = state.alt;
 Vmag    = state.Vmag;
 g       = params.g0;
 
+
+
 % Simple energy-method apogee prediction
 drag_loss = 0.90;   % empirical: 10% energy lost to drag during coast
 h_apo_pred = h + drag_loss * (Vmag^2) / (2 * g);
 
+
+% Error calculation
+target_alt = params.target_alt;
+alt_err = h_apo_pred - target_alt;
+
+if isempty(prev_err) || t < (t_burnout + coast_delay + 0.1)
+    prev_err = alt_err;
+    prev_t = t;
+    int_err = 0;
+end
+
+
+dt = t - prev_t;
+
+if(dt > 0)
+    err_dot = (alt_err - prev_err)/dt;
+else
+    err_dot = 0;
+end
 %% ── 3. Controller Logic ──────────────────────────────────────────────────
 ctrl = params.ab_ctrl;
 type = ctrl.type;
@@ -52,26 +75,10 @@ switch lower(type)
 
     %% ── Robust Variable-Step PID ─────────────────────────────────────────
     case 'pid'
-        % Use persistent variables to hold memory safely across ODE solver steps
-        persistent int_err prev_err prev_t
-
-        % Reset the integral and memory at the start of the coast phase
-        if isempty(int_err) || t < t_burnout + 0.1
-            int_err = 0;
-            prev_err = h_apo_pred - target_alt;
-            prev_t = t;
-        end
-
-        % Error: positive = predicted apogee is above target -> need drag
-        error_alt = h_apo_pred - target_alt;
-
-        % Calculate actual dt from the solver
-        dt = t - prev_t;
-
         % Only update the integral and derivative if time actually moved forward
         if dt > 0
             % Integrate error
-            int_err = int_err + (error_alt * dt);
+            int_err = int_err + (alt_err * dt);
             
             % Anti-windup: cap the integral term
             max_I_contribution = 0.5; 
@@ -81,10 +88,10 @@ switch lower(type)
             end
 
             % Differentiate error
-            d_err = (error_alt - prev_err) / dt;
+            d_err = (alt_err - prev_err) / dt;
 
             % Store state for the next forward step
-            prev_err = error_alt;
+            prev_err = alt_err;
             prev_t = t;
         else
             % If the solver is retrying a step, hold the derivative at 0
@@ -92,7 +99,7 @@ switch lower(type)
         end
 
         % Compute final PID terms
-        P = ctrl.Kp * error_alt;
+        P = ctrl.Kp * alt_err;
         I = ctrl.Ki * int_err;
         D = ctrl.Kd * d_err;
 
@@ -110,14 +117,31 @@ switch lower(type)
 
     %% ── LQR template ─────────────────────────────────────────────────────
     case 'lqr'
-        alt_err  = h_apo_pred - target_alt;
         vel_vert = -state.vel(3);   % positive = upward (NED: Down is +)
         x_lqr    = [alt_err; vel_vert; ctrl.last_delta];
         K        = ctrl.K;
         delta_cmd = -K * x_lqr;
 
     case 'smc'
+        c = params.ab_ctrl.c;
+        K_smc = params.ab_ctrl.K_smc;
+        Phi = params.ab_ctrl.Phi;
+
+        % calculate sliding surface
+        S = c*alt_err + err_dot;
         
+        % u_eq is 0, because our baseline is 0 ab deflection
+        delta_cmd = K_smc*tanh(S/Phi);
+
+        error_cutoff = params.ab_ctrl.error_cutoff;
+        if(alt_err < error_cutoff) % if undershooting, // TEST WITH LARGER VALUES
+            delta_cmd = 0; 
+        end
+
+        if dt > 0
+            prev_err = alt_err;
+            prev_t = t;
+        end 
 
 
     otherwise

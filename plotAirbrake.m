@@ -8,7 +8,7 @@ end
 
 delta_hist = X(:,14);
 t_bo = params.t_burnout;
-coast_delay = params.coast_delay;
+coast_delay = params.ab_ctrl.coast_delay;
 t_coast = t_bo + coast_delay;
 target = params.ab_target_alt;
 

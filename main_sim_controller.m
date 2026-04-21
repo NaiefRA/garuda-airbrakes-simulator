@@ -35,7 +35,7 @@ params.R_air        = 287.05;
 params.gamma        = 1.4;
 params.windModel    = 'logarithmic';   % 'constant' | 'logarithmic' | 'dryden'
 params.windDir_deg  = 270;             % wind FROM bearing [deg met.]
-params.windSpeed10  = 2;             % speed at 10 m [m/s]
+params.windSpeed10  = 0;             % speed at 10 m [m/s]
 params.z0_roughness = 0.03;            % terrain roughness [m]
 
 %% -- 4. AIRBRAKE SETTINGS ------------------------------------------------
@@ -46,16 +46,16 @@ params.ab_n_panels = 4;
 params.ab_panel_area = 0.006;
 params.ab_exp = 1.0;
 
-params.ab_act.rate_lim = 0.5; % deployment change per sec
-params.ab_act.deadzone = 0.02; %below this fraction the ab is treated as retracted
+params.ab_act.rate_lim = 0.2; % deployment change per sec
+params.ab_act.deadzone = 0.01; %below this fraction the ab is treated as retracted
 params.ab_act.delta_min = 0.0;
 params.ab_act.delta_max = 1.0;
 params.ab_dt = 0.05;    %should match coast  max step
 
 % optional controller
-params.ab_ctrl.type = 'pid'; % {bang_bang, PID, LQR, open_loop, custom}
+params.ab_ctrl.type = 'smc'; % {bang_bang, PID, LQR, open_loop, custom}
 
-params.coast_delay = 1;
+params.ab_ctrl.coast_delay = 2;
  
 % Bang-bang settings
 params.ab_ctrl.deadband_m  = 50;      % [m] hysteresis band around target
@@ -74,6 +74,12 @@ params.ab_ctrl.fixed_delta = 0.5;     % deployment fraction
  
 % LQR settings (used when type='lqr') — fill in your own K matrix
 params.ab_ctrl.K = [0.001, 0.052, 0.5];  % 1×3 gain vector
+
+% SMC settings (used when type = 'smc')
+params.ab_ctrl.c = 0.3;  % preference given to error vs error derivative
+params.ab_ctrl.K_smc = 1.0; % scaling factor
+params.ab_ctrl.Phi = 5; % normalization factor
+params.ab_ctrl.error_cutoff = 0; % cutoff in error value to stop airbrake deflection (to prevent undershoot)
  
 
 %% ── 5.  INITIAL CONDITIONS ──────────────────────────────────────────────
@@ -106,6 +112,8 @@ for Mtest = [0.1, 0.5, 1.0, 2.0]
     end
 end
 fprintf('---------------------------\n\n');
+
+% params.aeroTable(:,2) = params.aeroTable(:,2) * 0.8;       
 
 %% ── 6.  PHASE 1: BOOST ──────────────────────────────────────────────────
 opts_boost = odeset('RelTol',1e-5, 'AbsTol',1e-6, ...
