@@ -12,7 +12,7 @@ if t < t_burnout
 end
 
 % Guard 2: No deployment during boost OR first 2 seconds of coast
-coast_delay = 2.0; % Wait 2 seconds after burnout before waking up
+coast_delay = params.coast_delay; % Wait 2 seconds after burnout before waking up
 if t < (t_burnout + coast_delay)
     delta_cmd = 0;
     return;
@@ -115,6 +115,11 @@ switch lower(type)
         x_lqr    = [alt_err; vel_vert; ctrl.last_delta];
         K        = ctrl.K;
         delta_cmd = -K * x_lqr;
+
+    case 'smc'
+        e = h_apo_pred - target_alt;
+
+
 
     otherwise
         error('airbrakeControl: unknown type "%s". Use bang_bang|pid|open_loop|lqr', type);

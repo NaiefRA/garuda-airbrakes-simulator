@@ -54,6 +54,8 @@ params.ab_dt = 0.05;    %should match coast  max step
 
 % optional controller
 params.ab_ctrl.type = 'pid'; % {bang_bang, PID, LQR, open_loop, custom}
+
+params.coast_delay = 1;
  
 % Bang-bang settings
 params.ab_ctrl.deadband_m  = 50;      % [m] hysteresis band around target
