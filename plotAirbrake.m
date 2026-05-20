@@ -14,7 +14,7 @@ target = params.ab_target_alt;
 
 figure('Name','Airbrake performance','NumberTitle','off','Position',[50 50 1000 700]);
 
-subplot(2,2,1);
+subplot(2,1,1);
 plot(t, results.altitude,'b-','LineWidth',1.5); hold on;
 yline(target,'r--','LineWidth',1.2);
 xline(t_bo,'c:');
@@ -25,7 +25,7 @@ legend('Simulated','Target','Burnout', 'Control Active', 'Location', 'best'); gr
 text(t_bo+0.5, max(results.altitude)*0.1, 'Burnout','FontSize',9,'Color',[0.4 0.4 0.4]);
 
 
-subplot(2,2,2);
+subplot(2,1,2);
 plot(t, delta_hist*100,'m-','LineWidth',1.5); hold on;
 xline(t_bo,'c:');
 xline(t_coast,'g:');
@@ -33,24 +33,24 @@ xlabel('Time [s]'); ylabel('Deployment [%]');
 title(sprintf('Airbrake deployment  (controller: %s)', params.ab_ctrl.type));
 ylim([-5 105]); grid on;
 yline(100,'r--'); yline(0,'b--');
+% 
+% subplot(2,2,3);
+% % Predicted apogee over time (using same energy formula as controller)
+% drag_loss = 0.90;
+% h_pred = results.altitude + drag_loss * results.speed.^2 / (2*params.g0);
+% % Only meaningful during upward coast
+% ascending = results.altitude > 0 & [diff(results.altitude)>0; false];
 
-subplot(2,2,3);
-% Predicted apogee over time (using same energy formula as controller)
-drag_loss = 0.90;
-h_pred = results.altitude + drag_loss * results.speed.^2 / (2*params.g0);
-% Only meaningful during upward coast
-ascending = results.altitude > 0 & [diff(results.altitude)>0; false];
+% plot(t(ascending), h_pred(ascending),'g-','LineWidth',1.5); hold on;
+% plot(t(ascending), results.altitude(ascending), "b-", 'LineWidth',1.5)
+% xline(t_bo,'c:');
+% xline(t_coast,'g:');
+% yline(target,'r--');
+% xlabel('Time [s]'); ylabel('Predicted apogee [m]');
+% title('Apogee prediction (energy method)'); grid on;
+% legend('Predicted apogee','Target');
 
-plot(t(ascending), h_pred(ascending),'g-','LineWidth',1.5); hold on;
-plot(t(ascending), results.altitude(ascending), "b-", 'LineWidth',1.5)
-xline(t_bo,'c:');
-xline(t_coast,'g:');
-yline(target,'r--');
-xlabel('Time [s]'); ylabel('Predicted apogee [m]');
-title('Apogee prediction (energy method)'); grid on;
-legend('Predicted apogee','Target');
-
-subplot(2,2,4);
+% subplot(2,2,4);
 % % Drag breakdown
 % N = length(t);
 % F_baseline = zeros(N,1);

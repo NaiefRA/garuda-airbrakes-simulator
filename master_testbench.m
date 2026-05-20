@@ -12,10 +12,10 @@ t_burnout = motorTable(end, 1);
 % Build the baseline parameters struct
 baseParams = buildNominalParams(motorTable, m_burnout, aeroTable_base, t_burnout);
 
-test_drag_mult = [0.9, 1.0, 1.1];      
-test_c_vals    = [0.35, 0.4, 0.45];  
-test_K_vals    = [1.2, 1.3];      
-test_Phi_vals = [0, 5, 25, 50];
+test_drag_mult = [0.9, 0.95, 1.0];      
+test_c_vals    = [0.2, 0.25, 0.3];  
+test_K_vals    = [1, 1.5];      
+test_Phi_vals = [0, 5, 15, 30];
 
 % Calculate total runs and pre-allocate the results structure
 total_runs = length(test_drag_mult) * length(test_c_vals) * length(test_K_vals) * length(test_Phi_vals);

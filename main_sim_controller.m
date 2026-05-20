@@ -1,3 +1,4 @@
+
 %% =========================================================================
 %  MAIN_SIM.M  —  6-DOF Nonlinear Model Rocket Simulation
 %  Two-phase integration: BOOST (ode23) + COAST (ode113)
@@ -5,6 +6,8 @@
 %% =========================================================================
 clear; clc; close all;
 clear motorInterp;
+set(groot, 'defaultFigureColor', 'w');
+set(groot, 'defaultAxesColor', 'w');
 
 %% ── 1.  LOAD ALL DATA FROM CSV ───────────────────────────────────────────
 CSV_FILE = 'open_rocket_datas_9April';
@@ -28,6 +31,36 @@ params.m_inert = m_burnout;      % dry mass from CSV [kg]
 params.aeroTable  = aeroTable;
 params.motorTable = motorTable;
 params.t_burnout  = t_burnout;
+
+params.aeroTable  = aeroTable;
+params.motorTable = motorTable;
+params.t_burnout  = t_burnout;
+
+% -- AIRBRAKE CFD DATA INTEGRATION --
+params.cfd_Mach  = [0.4, 0.45, 0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85];
+params.cfd_delta = [0, 0.25, 0.50, 0.75, 1.0]; % 0 to 60 deg mapped to 0.0 to 1.0
+
+raw_CD = [
+    0.446784, 0.657490, 1.020000, 1.399297, 1.776435; % M 0.40
+    0.447388, 0.650148, 1.029177, 1.412706, 1.789008; % M 0.45
+    0.448465, 0.646283, 1.034710, 1.456166, 1.805239; % M 0.50
+    0.439217, 0.642690, 1.021037, 1.464842, 1.825660; % M 0.55
+    0.433216, 0.640186, 1.029273, 1.477620, 1.851422; % M 0.60
+    0.443270, 0.638743, 1.037631, 1.496001, 1.883319; % M 0.65
+    0.434580, 0.638732, 1.050824, 1.512007, 1.923296; % M 0.70
+    0.436587, 0.640397, 1.072333, 1.552898, 1.974155; % M 0.75
+    0.437776, 0.643725, 1.097985, 1.612904, 2.040497; % M 0.80
+    0.447283, 0.647053, 1.127243, 1.672369, 2.133260  % M 0.85
+    ];
+
+% Convert Total CD to Incremental Delta CD
+cfd_delta_CD = raw_CD - raw_CD(:, 1);
+
+[M_grid, D_grid] = ndgrid(params.cfd_Mach, params.cfd_delta);
+params.ab_aero_interp = griddedInterpolant(M_grid, D_grid, cfd_delta_CD, 'makima', 'nearest');
+
+%% ── 3.  ENVIRONMENT ─────────────────────────────────────────────────────
+params.g0           = 9.80665;
 
 %% ── 3.  ENVIRONMENT ─────────────────────────────────────────────────────
 params.g0           = 9.80665;
@@ -77,8 +110,8 @@ params.ab_ctrl.K = [0.001, 0.052, 0.5];  % 1×3 gain vector
 
 % SMC settings (used when type = 'smc')
 params.ab_ctrl.c = 0.3;  % preference given to error vs error derivative
-params.ab_ctrl.K_smc = 1.0; % scaling factor
-params.ab_ctrl.Phi = 5; % normalization factor
+params.ab_ctrl.K_smc = 1.5; % scaling factor
+params.ab_ctrl.Phi = 15; % normalization factor
 params.ab_ctrl.error_cutoff = 0; % cutoff in error value to stop airbrake deflection (to prevent undershoot)
  
 
