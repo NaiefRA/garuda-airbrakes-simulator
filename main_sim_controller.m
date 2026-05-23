@@ -15,6 +15,14 @@ CSV_FILE = 'open_rocket_datas_9April';
 [motorTable, m_burnout, aeroTable, alt_ref, t_ref] = loadRocketData(CSV_FILE);
 t_burnout = motorTable(end, 1);
 
+% Load the 3D lookup table
+table_data = load('apogee_table.mat');
+params.apogee_delta = table_data.apogee_delta;
+params.alt_grid = double(table_data.alt_grid(:));
+params.vel_grid = double(table_data.vel_grid(:));
+params.def_grid = double(table_data.def_grid(:));
+params.max_deflection_deg = 60; % Max angle corresponding to delta_cmd = 1.0
+
 %% ── 2.  ROCKET PHYSICAL PARAMETERS ──────────────────────────────────────
 
 params.Lref    = 0.160;           % Reference length = body diameter [m]
@@ -79,7 +87,7 @@ params.ab_n_panels = 4;
 params.ab_panel_area = 0.006;
 params.ab_exp = 1.0;
 
-params.ab_act.rate_lim = 0.2; % deployment change per sec
+params.ab_act.rate_lim = 0.266; % deployment change per sec
 params.ab_act.deadzone = 0.01; %below this fraction the ab is treated as retracted
 params.ab_act.delta_min = 0.0;
 params.ab_act.delta_max = 1.0;
@@ -109,9 +117,9 @@ params.ab_ctrl.fixed_delta = 0.5;     % deployment fraction
 params.ab_ctrl.K = [0.001, 0.052, 0.5];  % 1×3 gain vector
 
 % SMC settings (used when type = 'smc')
-params.ab_ctrl.c = 0.3;  % preference given to error vs error derivative
-params.ab_ctrl.K_smc = 1.5; % scaling factor
-params.ab_ctrl.Phi = 15; % normalization factor
+params.ab_ctrl.c = 0.4;  % preference given to error vs error derivative
+params.ab_ctrl.K_smc = 1.0; % scaling factor
+params.ab_ctrl.Phi = 25; % normalization factor
 params.ab_ctrl.error_cutoff = 0; % cutoff in error value to stop airbrake deflection (to prevent undershoot)
  
 

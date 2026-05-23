@@ -26,17 +26,30 @@ if state.vel(3) > 0    % V_D > 0 means descending in NED
     return;
 end
 
-%% ── 2. Predict apogee altitude (energy method) ───────────────────────────
+%% ── 2. Predict apogee altitude (3D Table Lookup) ─────────────────────────
 h       = state.alt;
 Vmag    = state.Vmag;
-g       = params.g0;
 
+% Get current deflection in degrees (assuming last_delta is 0.0 to 1.0)
+if isfield(params.ab_ctrl, 'last_delta')
+    current_delta_deg = params.ab_ctrl.last_delta * params.max_deflection_deg;
+else
+    current_delta_deg = 0; % Default to 0 on first pass
+end
 
+% Clamp queries to grid bounds to prevent interpn from returning NaN
+h_q = max(min(h, max(params.alt_grid)), min(params.alt_grid));
+v_q = max(min(Vmag, max(params.vel_grid)), min(params.vel_grid));
+% d_q = max(min(current_delta_deg, max(params.def_grid)), min(params.def_grid));
 
-% Simple energy-method apogee prediction
-drag_loss = 0.90;   % empirical: 10% energy lost to drag during coast
-h_apo_pred = h + drag_loss * (Vmag^2) / (2 * g);
+d_q = 30;
+% 3D Interpolation. interpn dimensions match the Python array exactly: (alt, vel, def)
+delta_h = interpn(params.alt_grid, params.vel_grid, params.def_grid, ...
+                  params.apogee_delta, ...
+                  h_q, v_q, d_q, 'linear');
 
+% Predicted apogee is current altitude + aerodynamic coast height
+h_apo_pred = h + delta_h;
 
 % Error calculation
 target_alt = params.ab_target_alt;
@@ -48,7 +61,6 @@ if isempty(prev_err) || t < (t_burnout + coast_delay + 0.1)
     int_err = 0;
 end
 
-
 dt = t - prev_t;
 
 if(dt > 0)
@@ -56,6 +68,7 @@ if(dt > 0)
 else
     err_dot = 0;
 end
+
 %% ── 3. Controller Logic ──────────────────────────────────────────────────
 ctrl = params.ab_ctrl;
 type = ctrl.type;
@@ -130,7 +143,6 @@ switch lower(type)
         % calculate sliding surface
         S = c*alt_err + err_dot;
         
-        % u_eq is 0, because our baseline is 0 ab deflection
         delta_cmd = K_smc*tanh(S/Phi);
 
         error_cutoff = params.ab_ctrl.error_cutoff;
