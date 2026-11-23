@@ -22,41 +22,41 @@ title('3-D trajectory (NED)'); grid on; view(45,30);
 hold on;
 plot3(X(1,1),   X(1,2),   -X(1,3),   'go','MarkerSize',9,'MarkerFaceColor','g');
 plot3(X(end,1), X(end,2), -X(end,3), 'rs','MarkerSize',9,'MarkerFaceColor','r');
-% 
-% %% ── Figure 2: Kinematics ─────────────────────────────────────────────────
-% figure('Name','Kinematics','NumberTitle','off','Position',[50 500 1200 550]);
-% 
-% subplot(2,3,1); hold on;
-% plot(t, results.altitude,'b-'); grid on;
-% plot(t_data , alt_data, 'k--');
-% xlabel('Time [s]'); ylabel('Altitude [m]'); title('Altitude');
-% xline(results.t_apogee,'r--',sprintf('Apogee %.0fm',results.apogee));
-% 
-% subplot(2,3,2);
-% plot(t, results.speed,'b-'); grid on;
-% xlabel('Time [s]'); ylabel('[m/s]'); title('Airspeed');
-% 
-% subplot(2,3,3);
-% plot(t, results.Mach,'b-'); grid on;
-% xlabel('Time [s]'); ylabel('Mach [-]'); title('Mach number');
-% yline(1.0,'r--','Sonic');
-% 
-% subplot(2,3,4);
-% plot(t, X(:,4), t, X(:,5), t, X(:,6)); grid on;
-% xlabel('Time [s]'); ylabel('[m/s]');
-% title('NED velocity components');
-% legend('V_N','V_E','V_D');
-% 
-% subplot(2,3,5);
-% plot(t, results.alpha_deg,'b-', t, results.beta_deg,'r-'); grid on;
-% xlabel('Time [s]'); ylabel('[deg]');
-% title('Angle of attack & sideslip');
-% legend('\alpha','\beta'); ylim([-30 30]);
-% 
-% subplot(2,3,6);
-% plot(t, results.dyn_pres/1000,'b-'); grid on;
-% xlabel('Time [s]'); ylabel('[kPa]'); title('Dynamic pressure');
-% 
+
+%% ── Figure 2: Kinematics ─────────────────────────────────────────────────
+figure('Name','Kinematics','NumberTitle','off','Position',[50 500 1200 550]);
+
+subplot(2,3,1); hold on;
+plot(t, results.altitude,'b-'); grid on;
+plot(t_data , alt_data, 'k--');
+xlabel('Time [s]'); ylabel('Altitude [m]'); title('Altitude');
+xline(results.t_apogee,'r--',sprintf('Apogee %.0fm',results.apogee));
+
+subplot(2,3,2);
+plot(t, results.speed,'b-'); grid on;
+xlabel('Time [s]'); ylabel('[m/s]'); title('Airspeed');
+
+subplot(2,3,3);
+plot(t, results.Mach,'b-'); grid on;
+xlabel('Time [s]'); ylabel('Mach [-]'); title('Mach number');
+yline(1.0,'r--','Sonic');
+
+subplot(2,3,4);
+plot(t, X(:,4), t, X(:,5), t, X(:,6)); grid on;
+xlabel('Time [s]'); ylabel('[m/s]');
+title('NED velocity components');
+legend('V_N','V_E','V_D');
+
+subplot(2,3,5);
+plot(t, results.alpha_deg,'b-', t, results.beta_deg,'r-'); grid on;
+xlabel('Time [s]'); ylabel('[deg]');
+title('Angle of attack & sideslip');
+legend('\alpha','\beta'); ylim([-30 30]);
+
+subplot(2,3,6);
+plot(t, results.dyn_pres/1000,'b-'); grid on;
+xlabel('Time [s]'); ylabel('[kPa]'); title('Dynamic pressure');
+
 % %% ── Figure 3: Attitude ───────────────────────────────────────────────────
 % figure('Name','Attitude','NumberTitle','off','Position',[1000 50 900 550]);
 % 

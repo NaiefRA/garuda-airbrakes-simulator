@@ -1,9 +1,13 @@
+% COMPAREDRAGFITS.M  —  Compare CFD drag points, a cubic fit and the
+% CD_lookup_realdata fit (was CD_Fit_1.m)
 clc; clear; close all;
+addpath(fullfile(fileparts(mfilename('fullpath')), '..'));
+setupPaths();
 
 CD_vals = [0.45, 0.44, 0.445, 0.438, 0.439];
 M_vals = [0.1, 0.3, 0.4, 0.5, 0.6];
 AB_del_val = zeros(1,5);
-DATA_1 = readmatrix('CD_lookup_realdata.xlsx');
+DATA_1 = readmatrix(projectFile('data', 'CD_lookup_realdata.xlsx'));
 M_data_1 = DATA_1(:,1);
 CD_data_1 = DATA_1(:,2);
 

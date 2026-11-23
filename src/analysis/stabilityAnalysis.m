@@ -5,7 +5,7 @@ function stabilityAnalysis(params)
 %  Positive SM → CP behind CG → statically stable (conventional rockets)
 %
 %  Call: stabilityAnalysis(params)
-%  where params comes from main_sim.m
+%  where params comes from buildNominalParams (see run_flight.m)
 
 aeroTable = params.aeroTable;
 Lref      = params.Lref;
